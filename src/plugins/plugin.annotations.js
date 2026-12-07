@@ -75,7 +75,6 @@ export class AnnotationsPlugin extends BookReaderPlugin {
     }
     this.annotationPopover.show(this.activeSelectionNodes, anchorEl);
     window.getSelection()?.empty();
-    this.activeSelectionNodes = null;
   }
 
   /**
@@ -101,6 +100,10 @@ export class AnnotationsPlugin extends BookReaderPlugin {
   handleHighlightDelete() {
     if (!this.activeSelectionNodes.length) return;
     const uuid = retrieveUUID(this.activeSelectionNodes[0]);
+    const annotationIconLocation = this.activeSelectionNodes[0].closest(".BRparagraphElement");
+    if (annotationIconLocation?.querySelector(`.icon-${uuid}`)) {
+      annotationIconLocation.querySelector(`.icon-${uuid}`)?.remove();
+    }
     for (const ele of this.activeSelectionNodes) {
       const tempText = ele.textContent;
       const parent = ele.parentElement;
@@ -150,19 +153,9 @@ export class AnnotationsPlugin extends BookReaderPlugin {
           this.handleHighlightClick(e.target);
         });
       if (!hl.annotation || this.br.$(`.icon-${hl.uuid}`).length > 0) continue;
-      // Attach click behaviour here? Only need one handler per text layer
-      const iconLocation = findTopRightMostNode(highlightedRange);
-      const hlParagraph = highlightedRange[0].closest(".BRparagraphElement");
-      const annotationIconEle = document.createElement('ia-icon-edit-pencil');
-      annotationIconEle.classList.add('annotationIndicator', `icon-${hl.uuid}`);
-      annotationIconEle.style.top = `${iconLocation.offsetTop - 30}px`;
-      annotationIconEle.style.left = `${iconLocation.offsetLeft + iconLocation.offsetWidth}px`;
-      hlParagraph?.append(annotationIconEle);
-
-
+      renderAnnotationIcon(highlightedRange);
     }
   }
-
 }
 BookReader?.registerPlugin('annotations', AnnotationsPlugin);
 
@@ -385,6 +378,9 @@ export class BRAnnotationPopover extends LitElement {
 
   hide() {
     this.currentAnnotationNodes = null;
+    if (this.br.plugins?.annotations) {
+      this.br.plugins.annotations.activeSelectionNodes = null;
+    }
     this.showColorOptions = false;
     this.display = 'none';
     this.open = false;
@@ -404,10 +400,10 @@ export class BRAnnotationPopover extends LitElement {
   }
 
   handleSaveAnnotation() {
-    console.log("currentAnnotationNodes", this.currentAnnotationNodes);
     const inputEle = this.querySelector("#annotateTextarea");
     if (!inputEle || !this.currentAnnotationNodes) return;
     if (inputEle.value) {
+      renderAnnotationIcon(this.currentAnnotationNodes);
       const currentUUID = retrieveUUID(this.currentAnnotationNodes[0]);
       this.storageService.edit(currentUUID, 'annotation', inputEle.value);
       inputEle.value = "";
@@ -551,6 +547,19 @@ export function findTopRightMostNode(nodes) {
     }
   }
   return bestPositionNode;
+}
+
+function renderAnnotationIcon(highlightedRange) {
+  if (!highlightedRange) return;
+  const hlParagraph = highlightedRange[0].closest(".BRparagraphElement");
+  const annotationId = retrieveUUID(highlightedRange[0]);
+  if (hlParagraph.querySelector(`.icon-${annotationId}`)) return;
+  const iconLocation = findTopRightMostNode(highlightedRange);
+  const annotationIconEle = document.createElement("ia-icon-edit-pencil");
+  annotationIconEle.classList.add("annotationIndicator", `icon-${annotationId}`);
+  annotationIconEle.style.top = `${iconLocation.offsetTop - 30}px`;
+  annotationIconEle.style.left = `${iconLocation.offsetLeft + iconLocation.offsetWidth}px`;
+  hlParagraph?.append(annotationIconEle);
 }
 
 // Might make more sense within SelectMenuOption in TextSelectionManager
