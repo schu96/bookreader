@@ -59,6 +59,9 @@ export class AnnotationsPlugin extends BookReaderPlugin {
       );
     })();
 
+    this.br.on('textLayerRendered', (_, {pageIndex, pageContainer}) => {
+      this.renderSavedHighlights();
+    });
 
     if (!this.annotationPopover.isConnected) {
       document.body.append(this.annotationPopover);
@@ -89,7 +92,7 @@ export class AnnotationsPlugin extends BookReaderPlugin {
     highlight.highlightColor = this.annotationPopover.lastHighlightColorUsed;
     highlight.uuid = crypto.randomUUID().split("-")[4];
     this.storageService.create(highlight);
-    this.renderSavedHighlights();
+    this.renderOneHighlight(highlight);
     this.activeSelectionNodes = this.br.$(`.id-${highlight.uuid}`).toArray();
     this.selectMenu.requestUpdate();
   }
@@ -141,7 +144,7 @@ export class AnnotationsPlugin extends BookReaderPlugin {
 
   renderSavedHighlights() {
     for (const hl of this.storageService.load()) {
-      const textLayer = /** @type {HTMLElement} */ (this.br.$(`.pagediv${hl.pageIndex} .BRtextLayer`)[0]);
+      const textLayer = /** @type {HTMLElement} */ (this.br.$(`.pagediv${hl.pageIndex}.BRpage-visible .BRtextLayer`)[0]);
       if (!textLayer) continue;
       const highlightedRange = renderHighlight(textLayer, hl);
 
@@ -155,6 +158,22 @@ export class AnnotationsPlugin extends BookReaderPlugin {
       if (!hl.annotation || this.br.$(`.icon-${hl.uuid}`).length > 0) continue;
       renderAnnotationIcon(highlightedRange);
     }
+  }
+
+  renderOneHighlight(hl) {
+    const textLayer = /** @type {HTMLElement} */ (this.br.$(`.pagediv${hl.pageIndex}.BRpage-visible .BRtextLayer`)[0]);
+    if (!textLayer) {
+      return; 
+    }
+    const highlightedRange = renderHighlight(textLayer, hl);
+
+    $(textLayer)
+      .off('mouseup.BRHighlightClick')
+      .on('mouseup.BRHighlightClick', (e) => {
+
+      });
+    if (!hl.annotation || this.br.$(`.icon-${hl.uuid}`).length > 0) return;
+    renderAnnotationIcon(highlightedRange);
   }
 }
 BookReader?.registerPlugin('annotations', AnnotationsPlugin);
